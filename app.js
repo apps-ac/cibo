@@ -195,7 +195,8 @@ const listMode=()=>{$('pane').hidden=true;$('srch').hidden=false;sel=null;remote
 /* Quantita */
 const grams=()=>{const q=num($('g').value),u=$('un').value;if(!(q>0))return NaN;if(u==='pz'){const w=num($('pw').value);return w>0?q*w:NaN}return u==='dml'?q*sel.d:q};
 const live=()=>{const g=grams(),ok=g>0&&g<=10000;$('save').disabled=!ok;$('live').textContent=ok?r0(val(sel,g)[0])+' kcal':$('un').value==='pz'&&!(num($('pw').value)>0)?'Scrivi il peso di 1 pezzo':'Scrivi la quantità'};
-const units=()=>{const pz=$('un').value==='pz',ml=$('un').value==='dml',f=sel,v=k=>f1(f[k]*(ml?f.d:1));
+let gRul=()=>{}; // la quantita usa il rullo solo per pezzi e porzioni
+const units=()=>{gRul();const pz=$('un').value==='pz',ml=$('un').value==='dml',f=sel,v=k=>f1(f[k]*(ml?f.d:1));
   $('pInfo').textContent=`${f.b?f.b+'. ':''}Per 100 ${ml?'ml':unit(f)}: ${v('k')} kcal, carboidrati ${v('c')}, grassi ${v('f')}, proteine ${v('p')}.${f.ap?' Valori in parte approssimati (tracce).':''}`;
   $('pwL').hidden=!pz;$('chips').innerHTML=(pz?[1,2,3,4,5]:[10,50,100,150,200]).map(g=>`<button data-g="${g}">${g}</button>`).join('')};
 const pick=(f,x)=>{sel=f;edit=x||null;$('srch').hidden=true;$('pane').hidden=false;
@@ -294,14 +295,15 @@ $('done').onclick=()=>{setInfo({done:!info().done});R.home();if(info().done&&off
 $('dX').onclick=()=>$('dlg').hidden=true;$('dlg').onclick=e=>{if(e.target===$('dlg'))$('dlg').hidden=true};document.addEventListener('keydown',e=>{if(e.key==='Escape')$('dlg').hidden=true});
 $('vPlan').oninput=$('vPlan').onchange=planLive;$('vPlan').onsubmit=e=>{e.preventDefault();savePlan()};$('wX').onclick=()=>go('home');$('aPlan').onclick=()=>openPlan();$('wDel').onclick=()=>{const P=S.prof;S.prof=null;keep();go('home');toast('Piano tolto',()=>S.prof=P)};$('wP').onclick=()=>{setInfo({water:(+info().water||0)+1});R.home()};$('wM').onclick=()=>{setInfo({water:Math.max(0,(+info().water||0)-1)});R.home()};
 for(const[i,k]of[['hEx','ex'],['hSt','st']])$(i).oninput=()=>setInfo({[k]:parseInt($(i).value.replace(/\D/g,''))||0});$('nt').oninput=()=>setInfo({nt:$('nt').value});
-$('kgS').onclick=()=>{const v=num($('kg').value);if(!(v>=20&&v<=400)){toast('Scrivi il peso in kg');return}const old=S.kg;S.kg=old.filter(x=>x.d!==day()).concat({d:day(),v}).sort((a,b)=>a.d<b.d?-1:1);$('kg').value='';keep();R.home();toast('Peso salvato',()=>S.kg=old)};
+const kgCol=[...RULLO.one(30,250),RULLO.dec];
+$('kgS').onclick=()=>RULLO.open({titolo:'Peso, '+dname(off).toLowerCase(),unita:'kg',col:kgCol,valore:S.kg.filter(x=>x.d<=day()).pop()?.v||kgNow()?.v||70,fatto:v=>{const old=S.kg;S.kg=old.filter(x=>x.d!==day()).concat({d:day(),v}).sort((a,b)=>a.d<b.d?-1:1);keep();R.home();toast('Peso salvato: '+f1(v)+' kg',()=>S.kg=old)}});
 swipe($('dMeals'),r=>gone(r,()=>delLog(r.dataset.id)));swipe($('aOwn'),r=>gone(r,()=>delOwn(r.dataset.id)));swipe($('pW'),r=>gone(r,()=>delKg(r.dataset.id)));
 $('pDel').onclick=()=>{const id=edit?.id;go('diary');delLog(id);draw()};$('oDel').onclick=()=>{const id=ownEdit;go('altro');delOwn(id);draw()};$('rDel').onclick=()=>{const id=rec.id;go('altro');delOwn(id);draw()};
 $('copy').onclick=()=>{$('copyP').hidden=!$('copyP').hidden;copyList()};$('cpM').onchange=copyList;
 btn('cpL',d=>copyFrom(+d.c,$('cpM').value));
 btn('dMeals',t=>{if(t.cp)copyFrom(+t.from,+t.cp);else if(t.add)add(+t.add);else if(t.e){const x=S.log.find(y=>y.id===t.e);from='diary';go('add');$('mealRow').hidden=false;$('meal').value=x.m;const f=food(x.f);pick({...(f||{}),id:x.f,b:undefined,...x.s,ing:f?.ing||(x.zn?[]:undefined),d:f?.d||(x.l?x.g/x.l:undefined)},x);head()}});
 $('q').oninput=()=>{remote=null;suggest()};$('meal').onchange=()=>{if(!sel&&!remote)suggest()};
-$('g').oninput=$('pw').oninput=live;$('g').onfocus=()=>$('g').select();$('un').onchange=()=>{const pz=$('un').value==='pz';$('g').value=pz?1:100;units();live()};
+$('g').oninput=$('pw').oninput=live;$('g').onfocus=()=>{if(!$('g').readOnly)$('g').select()};$('un').onchange=()=>{const pz=$('un').value==='pz';$('g').value=pz?1:100;units();live()};
 btn('chips',d=>{$('g').value=d.g;live()});$('save').onclick=save;$('cancel').onclick=leaveAdd;
 btn('sug',d=>{document.activeElement?.blur();if(d.new==='1')openOwn({n:$('q').value.trim()});else if(d.new==='2')newRec('add');else if(d.r)useProduct(remote[+d.r]);else if(d.f)pick(food(d.f))});
 $('bScan').onclick=openScan;
@@ -323,6 +325,13 @@ $('impM').onclick=()=>applyImp(merge(S,imp));$('impR').onclick=()=>applyImp(imp)
 $('r7').onclick=()=>{range=7;R.prog()};$('r30').onclick=()=>{range=30;R.prog()};
 $('undo').onclick=()=>{const f=undoFn;undoFn=null;$('toast').hidden=true;if(f){f();keep();if(view==='add'&&!sel)suggest();draw()}};
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(stream){scanning++;stream.getTracks().forEach(t=>t.stop());stream=null;$('cam').hidden=true;$('sMsg').textContent='Fotocamera in pausa: chiudi e riapri per riprovare.'}return}const t=key(new Date());if(t!==today){today=t;if(view==='home'||view==='diary'||view==='prog'){off=0;draw()}else off=0,head()}});
+
+/* Rulli: solo dove i valori sono pochi e vicini. Grammi, passi, calorie e macro restano a tastiera */
+{const C=RULLO,A=C.attach;
+gRul=A('g',()=>sel&&$('un').value==='pz'?{titolo:sel.ing?'Porzioni':'Pezzi',unita:'',col:[...C.one(0,50),C.half],base:1}:null);
+A('wA',()=>({titolo:'Età',unita:'anni',col:C.one(14,99),base:40}));A('wH',()=>({titolo:'Altezza',unita:'cm',col:C.one(130,220),base:170}));
+A('wN',()=>({titolo:'Peso attuale',unita:'kg',col:kgCol,base:70}));A('wT',()=>({titolo:'Peso obiettivo',unita:'kg',col:kgCol,base:num($('wN').value)||70}));
+A('hEx',()=>({titolo:'Esercizi',unita:'min',col:C.one(0,300,5),base:30}));A('rP',()=>({titolo:'Porzioni',unita:'',col:[...C.one(0,20),C.half],base:2}))}
 
 /* Offline e aggiornamenti */
 let reg=null,asked=false;
