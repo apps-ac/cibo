@@ -1,4 +1,4 @@
-# Diario del cibo, versione 1.3.0
+# Diario del cibo, versione 1.4.0
 
 App personale: diario dei pasti, calorie e macronutrienti. Pagina statica, funziona offline.
 
@@ -16,12 +16,13 @@ App personale: diario dei pasti, calorie e macronutrienti. Pagina statica, funzi
 
 ## File
 - `index.html` struttura e stile; `app.js` funzioni; `off.js` Open Food Facts e codici a barre
-- `alimenti.js` 1246 alimenti base; `nomi.js` parole comuni della ricerca; `versione.js` numero di versione; `sw.js` uso offline
+- `alimenti.js` 1246 alimenti base; `nomi.js` parole comuni della ricerca; `piano.js` calcoli dell'obiettivo di peso; `versione.js` numero di versione; `sw.js` uso offline
 - `lib/` font Figtree (licenza OFL) e zxing-wasm 3.1.9 (licenza MIT)
 
 ## A ogni modifica
 Alzare il numero in `versione.js` (e qui sopra): senza, i dispositivi non si aggiornano. Non cambiare la chiave `diario-cibo-v1` in `app.js`: contiene il diario.
 
 ## Fonti
+- Obiettivo di peso: Mifflin-St Jeor 1990; livelli di attività EFSA; minimi 1200/1500 kcal dalle linee guida AHA/ACC/TOS 2013; ritmo CDC
 - Banca dati svizzera dei valori nutritivi V 7.1 (01.07.2026), USAV, valorinutritivi.ch
 - Open Food Facts, licenza ODbL, openfoodfacts.org
