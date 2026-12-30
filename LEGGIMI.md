@@ -1,4 +1,4 @@
-# Diario del cibo, versione 1.0.0
+# Diario del cibo, versione 1.3.0
 
 App personale: diario dei pasti, calorie e macronutrienti. Pagina statica, funziona offline.
 
@@ -16,7 +16,7 @@ App personale: diario dei pasti, calorie e macronutrienti. Pagina statica, funzi
 
 ## File
 - `index.html` struttura e stile; `app.js` funzioni; `off.js` Open Food Facts e codici a barre
-- `alimenti.js` 1246 alimenti base; `versione.js` numero di versione; `sw.js` uso offline
+- `alimenti.js` 1246 alimenti base; `nomi.js` parole comuni della ricerca; `versione.js` numero di versione; `sw.js` uso offline
 - `lib/` font Figtree (licenza OFL) e zxing-wasm 3.1.9 (licenza MIT)
 
 ## A ogni modifica
