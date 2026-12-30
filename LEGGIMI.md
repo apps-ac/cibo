@@ -1,4 +1,4 @@
-# Diario del cibo, versione 1.6.0
+# Diario del cibo, versione 1.6.1
 
 App personale: diario dei pasti, calorie e macronutrienti. Pagina statica, funziona offline.
 

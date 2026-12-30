@@ -397,29 +397,35 @@ A('wN',()=>({titolo:'Peso attuale',unita:'kg',col:kgCol,base:70}));A('wT',()=>({
 A('hEx',()=>({titolo:'Esercizi',unita:'min',col:C.one(0,300,5),base:30}));A('rP',()=>({titolo:'Porzioni',unita:'',col:[...C.one(0,20),C.half],base:2}))}
 
 /* Sincronizzazione: C={url,code,dev} resta solo su questo dispositivo */
-let C=null,META={},PREV={},syT=null,syOn=false,syAgain=false,syMsg='',syLast=0,sySent='',later=false;
+let C=null,META={},PREV={},syT=null,syOn=false,syAgain=false,syMsg='',syLast=0,sySent='',later=false,rev=0,sent=0,es=null,esN=0;
 try{C=JSON.parse(localStorage.getItem(KEY+'-sync'));if(!C?.url||!C.code||!C.dev)C=null;if(C){META=JSON.parse(localStorage.getItem(KEY+'-meta'))||{};PREV=SY.flat(S)}}catch{C=null}
 const metaSave=()=>{try{localStorage.setItem(KEY+'-meta',JSON.stringify(META))}catch{}};
-mark=()=>{if(!C)return;const N=SY.flat(S),t=Date.now();let ch=false;const st=k=>{META[k]=Math.max(t,(META[k]||0)+1);ch=true};for(const k in N)if(N[k]!==PREV[k])st(k);for(const k in PREV)if(!(k in N))st(k);PREV=N;if(ch){metaSave();clearTimeout(syT);syT=setTimeout(sync,4000)}};
+mark=()=>{if(!C)return;const N=SY.flat(S),t=Date.now();let ch=false;const st=k=>{META[k]=Math.max(t,(META[k]||0)+1);ch=true};for(const k in N)if(N[k]!==PREV[k])st(k);for(const k in PREV)if(!(k in N))st(k);PREV=N;if(ch){rev++;metaSave();clearTimeout(syT);syT=setTimeout(sync,1000);syShow()}};
+// scritta in Oggi e scheda in Altro
+const syShow=()=>{const h=$('syH');h.hidden=!C;if(C)h.textContent=syMsg?'Non sincronizzato. '+syMsg:rev!==sent||!syLast?'In attesa di sincronizzare…':'Sincronizzato alle '+new Date(syLast).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})};
 const calm=()=>['home','diary','prog','altro'].includes(view)&&['dlg','sh','ask','scan'].every(i=>$(i).hidden)&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'')&&!document.querySelector('.sw.on');
 const sync=async()=>{if(!C)return;if(syOn){syAgain=true;return}syOn=true;clearTimeout(syT);const me=C;
   try{const D=await SY.pull(me);if(C!==me)return;let ch=false,bad=0;const got=[];for(const k in D)if(k!==me.dev&&typeof D[k]==='string')try{got.push(await SY.open(me.code,D[k]))}catch{bad++}
     if(C!==me)return;const N={...PREV};for(const o of got)if(isObj(o?.r)&&isObj(o?.m))ch=SY.merge(N,META,o.r,o.m)||ch;
     if(ch){S=clean({...SY.build(N),last:S.last});localStorage.setItem(KEY,JSON.stringify(S));PREV=SY.flat(S);index();if(calm())draw();else later=true}metaSave();
-    const now=JSON.stringify([META,PREV]);if(now!==sySent||!D[me.dev]){await SY.push(me,{v:1,m:META,r:PREV});if(C!==me)return;sySent=now}
-    syLast=Date.now();syMsg=bad?'Un dispositivo ha dati non leggibili.':''}
-  catch(e){syMsg=e?.msg||'Non riuscita: riprovo dopo.'}finally{syOn=false;if(view==='altro')syCard();if(syAgain){syAgain=false;setTimeout(sync,300)}}};
+    const v=rev,now=JSON.stringify([META,PREV]);if(now!==sySent||!D[me.dev]){await SY.push(me,{v:1,m:META,r:PREV});if(C!==me)return;sySent=now}
+    sent=v;    syLast=Date.now();syMsg=bad?'Un dispositivo ha dati non leggibili.':''}
+  catch(e){syMsg=e?.msg||'Non riuscita: riprovo dopo.'}finally{syOn=false;syShow();if(view==='altro')syCard();if(syAgain){syAgain=false;setTimeout(sync,300)}}};
+// in diretta solo con l'app davanti; se la connessione cade restano i controlli periodici
+const listen=async()=>{const n=++esN;es?.close();es=null;if(!C||document.hidden||!self.EventSource)return;const me=C;try{const e=await SY.live(me,()=>sync());if(n!==esN||C!==me)e.close();else es=e}catch{}};
+// uscendo dall'app: invio immediato. Ogni dispositivo scrive solo il suo documento, quindi non serve leggere prima
+const flush=async()=>{if(!C||rev===sent)return;clearTimeout(syT);const me=C,v=rev,now=JSON.stringify([META,PREV]);try{await SY.push(me,{v:1,m:META,r:PREV},true);if(C===me){sySent=now;sent=v;syLast=Date.now();syShow()}}catch{}};
 const syCard=()=>{$('syOff').hidden=!!C;$('syOn').hidden=!C;if(C)$('sySt').textContent=syMsg||(syLast?'Aggiornato alle '+new Date(syLast).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})+'.':'Mi collego…')};
 const syJoin=async()=>{const v=$('syU').value.trim(),[u,c]=v.split('#'),url=SY.host(u.trim()),E=t=>$('syE').textContent=t;if(!url)return E('Indirizzo non valido. Deve finire con firebasedatabase.app.');if(c!==undefined&&!/^[a-z0-9]{24}$/.test(c.trim()))return E('Codice di collegamento incompleto: copialo di nuovo.');
   const N={url,code:c?c.trim():SY.code(),dev:SY.code(10)};$('syB').disabled=true;E('Provo il collegamento…');
   try{const D=await SY.pull(N);if(c!==undefined&&!Object.keys(D).length){$('syB').disabled=false;return E('Nessun diario trovato con questo codice.')}if(c!==undefined)for(const k in D)await SY.open(N.code,D[k])}catch(e){$('syB').disabled=false;return E(e?.msg||'Codice sbagliato: i dati non si aprono.')}
-  $('syB').disabled=false;E('');$('syU').value='';C=N;META={};PREV=SY.flat(S);for(const k in PREV)META[k]=1;sySent='';try{localStorage.setItem(KEY+'-sync',JSON.stringify(C))}catch{}metaSave();syCard();sync()};
+  $('syB').disabled=false;E('');$('syU').value='';C=N;META={};PREV=SY.flat(S);for(const k in PREV)META[k]=1;sySent='';try{localStorage.setItem(KEY+'-sync',JSON.stringify(C))}catch{}metaSave();syCard();sync();listen()};
 $('syB').onclick=syJoin;$('syN').onclick=sync;
 $('syC').onclick=async()=>{const t=C.url+'#'+C.code;try{await navigator.clipboard.writeText(t);toast('Codice copiato: incollalo sull’altro dispositivo')}catch{ask('Codice di collegamento','Copialo e incollalo sull’altro dispositivo.',t,()=>null)}};
 const RULES='{\n  "rules": {\n    ".read": false,\n    ".write": false,\n    "diario": {\n      "$id": {\n        ".read": "$id.length === 40",\n        "$dev": {\n          ".write": "$id.length === 40 && $dev.length === 10",\n          ".validate": "newData.isString() && newData.val().length < 5000000"\n        }\n      }\n    }\n  }\n}';
 $('syR').textContent=RULES;$('syRC').onclick=async()=>{try{await navigator.clipboard.writeText(RULES);toast('Regole copiate')}catch{toast('Copia non riuscita: selezionale a mano')}};
-$('syX').onclick=()=>dialog('!','Scollegare questo dispositivo?','Il diario resta qui. Le modifiche non passeranno più all’altro dispositivo.','Scollega',()=>{C=null;META={};PREV={};sySent='';syLast=0;syMsg='';try{localStorage.removeItem(KEY+'-sync');localStorage.removeItem(KEY+'-meta')}catch{}syCard()});
-document.addEventListener('visibilitychange',()=>sync());addEventListener('online',()=>sync());setInterval(()=>{if(!document.hidden)sync();if(later&&calm()){later=false;draw()}},45000);
+$('syX').onclick=()=>dialog('!','Scollegare questo dispositivo?','Il diario resta qui. Le modifiche non passeranno più all’altro dispositivo.','Scollega',()=>{C=null;META={};PREV={};sySent='';syLast=0;syMsg='';try{localStorage.removeItem(KEY+'-sync');localStorage.removeItem(KEY+'-meta')}catch{}listen();syShow();syCard()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){flush();listen()}else{sync();listen()}});addEventListener('pagehide',()=>flush());addEventListener('online',()=>{sync();listen()});setInterval(()=>{if(document.hidden)return;if(C&&(!es||es.readyState===2))listen();sync()},45000);setInterval(()=>{if(later&&calm()){later=false;draw()}},1500);
 
 /* Offline e aggiornamenti */
 let reg=null,asked=false;
@@ -436,5 +442,5 @@ navigator.storage?.persist?.().catch(()=>{});
 $('aVer').textContent=$('hVer').textContent='Versione '+VERSIONE;
 $('pK').addEventListener('click',e=>{const d=e.target.closest('[data-t]');if(d)$('pTip').textContent=d.dataset.t});
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(view==='prog')R.prog()},200)});
-draw();sync();
+draw();syShow();sync();listen();
 }

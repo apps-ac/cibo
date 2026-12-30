@@ -16,7 +16,10 @@ const SY=(()=>{
     try{r=await fetch(u,{...o,signal:c.signal,credentials:'omit',cache:'no-store'})}catch{throw{msg:navigator.onLine===false?'Sei offline: riprovo dopo.':'Il database non risponde.'}}finally{clearTimeout(t)}
     if(r.status===401||r.status===403)throw{msg:'Permesso negato: controlla le regole del database.'};if(!r.ok)throw{msg:'Errore del database ('+r.status+').'};try{return await r.json()}catch{throw{msg:'Risposta del database non leggibile.'}}};
   const pull=async C=>await call(`${C.url}/diario/${await room(C.code)}.json`)||{};
-  const push=async(C,o)=>call(`${C.url}/diario/${await room(C.code)}/${C.dev}.json`,{method:'PUT',body:JSON.stringify(await seal(C.code,o))});
+  // chiude: true quando l'app sta andando in secondo piano; il browser completa l'invio solo sotto i 64 KB
+  const push=async(C,o,chiude)=>{const u=`${C.url}/diario/${await room(C.code)}/${C.dev}.json`,body=JSON.stringify(await seal(C.code,o));return call(u,{method:'PUT',body,...(chiude&&body.length<60000?{keepalive:true}:{})})};
+  // ascolto in diretta: avvisa quando un altro dispositivo scrive
+  const live=async(C,on)=>{const e=new EventSource(`${C.url}/diario/${await room(C.code)}.json`);e.addEventListener('put',m=>{let d;try{d=JSON.parse(m.data)}catch{return}const k=String(d?.path||'/').split('/')[1];if(k&&k!==C.dev)on()});for(const x of['cancel','auth_revoked'])e.addEventListener(x,()=>e.close());return e};
   // stato <-> voci singole: { "log/id": testo JSON, ... }
   const flat=S=>{const r={},p=(k,v)=>{r[k]=JSON.stringify(v)};for(const x of S.log)p('log/'+x.id,x);for(const x of S.own)p('own/'+x.id,x);for(const x of S.kg)p('kg/'+x.d,x);for(const x of S.meals)p('meals/'+x.id,x);
     for(const d in S.days)for(const k in S.days[d])p('days/'+d+'/'+k,S.days[d][k]);for(const k in S.pw)p('pw/'+k,S.pw[k]);for(const k in S.nick)p('nick/'+k,S.nick[k]);if(Object.keys(S.goal).length)p('goal',S.goal);if(S.prof)p('prof',S.prof);return r};
@@ -25,4 +28,4 @@ const SY=(()=>{
     S.log.sort((a,b)=>a.day<b.day?-1:a.day>b.day?1:a.id<b.id?-1:1);S.kg.sort((a,b)=>a.d<b.d?-1:1);S.own.sort((a,b)=>a.id<b.id?-1:1);S.meals.sort((a,b)=>a.id<b.id?-1:1);return S};
   // m: ora dell'ultima modifica di ogni voce; una voce con ora ma senza testo e stata eliminata
   const merge=(r,m,R,M)=>{let ch=false;for(const k in M){if(typeof M[k]!=='number')continue;const a=m[k]||0,b=M[k],x=r[k]??'',y=typeof R[k]==='string'?R[k]:'';if(b>a||b===a&&y>x){if(x!==y){if(y)r[k]=y;else delete r[k];ch=true}m[k]=b}}return ch};
-  return{code,host,seal,open,pull,push,flat,build,merge}})();
+  return{code,host,seal,open,pull,push,live,flat,build,merge}})();
