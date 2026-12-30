@@ -148,7 +148,7 @@ R.diary=()=>{
     +`<text x="52" y="54" text-anchor="middle" font-size="24" font-weight="800" fill="var(--ink)">${r0(t[0])}</text><text x="52" y="71" text-anchor="middle" font-size="14" fill="var(--soft)">kcal</text></svg><div class="m3">`
     +MAC.map((m,i)=>`<div><em>${s?Math.round(e[i]/s*100):0}%</em><b>${r0(t[m[1]])} g</b><span>${m[0].replace('Carboidrati','Carbo')}</span><div style="height:4px;border-radius:2px;margin-top:4px;background:${m[2]}"></div></div>`).join('')+'</div>';
   const card=m=>{const Q=L.filter(x=>x.m===m),q=sum(Q);
-    return `<div class="card">${Q.length?`<div class="mh"><div class="sp"><h2>${MEALS[m]}</h2><b>${r0(q[0])} kcal</b></div><span class="note">C ${r0(q[2])} g &nbsp; G ${r0(q[3])} g &nbsp; P ${r0(q[1])} g</span></div>`+Q.map(x=>
+    return `<div class="card">${Q.length?`<div class="mh"><div class="sp"><h2>${MEALS[m]}</h2><b>${r0(q[0])} kcal</b></div><span class="note">${MAC.map(([n,i,c])=>`<span style="margin-right:14px;white-space:nowrap"><i class="dt" style="background:${c}"></i>${n[0]} ${r0(q[i])} g</span>`).join('')}</span></div>`+Q.map(x=>
       rowSw(x.id,`<span>${esc(x.s.n)}<small>${x.s.b?esc(x.s.b)+', ':''}${esc(qty(x))}</small></span><span>${r0(val(x.s,x.g)[0])}</span>`,`data-e="${esc(x.id)}"`)).join('')+`<div style="text-align:right;margin-top:8px"><button class="pill" data-add="${m}">Registra altro</button></div>`
       :`<div class="sp"><h2>${MEALS[m]}</h2><button class="pill" data-add="${m}">Registra alimento</button></div>${copyBtn(m)}`}</div>`};
   $('dMeals').innerHTML=`<div class="col">${card(0)}${card(1)}</div><div class="col">${card(2)}${card(3)}</div>`;
