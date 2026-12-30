@@ -1,4 +1,4 @@
-# Diario del cibo, versione 1.6.1
+# Diario del cibo, versione 1.6.2
 
 App personale: diario dei pasti, calorie e macronutrienti. Pagina statica, funziona offline.
 
@@ -19,8 +19,8 @@ App personale: diario dei pasti, calorie e macronutrienti. Pagina statica, funzi
 2. Realtime Database > Crea database, in Europa.
 3. Scheda Regole: incolla quelle che trovi nell'app (Altro > iPhone e iPad insieme > Come si prepara il database) e pubblica.
 4. Scheda Dati: copia l'indirizzo che finisce con firebasedatabase.app.
-5. Sul primo dispositivo incollalo nell'app e tocca Collega. Poi "Copia codice".
-6. Sul secondo dispositivo incolla il codice e tocca Collega.
+5. Sul primo dispositivo: Altro > iPhone e iPad insieme > E il primo dispositivo, incollalo e tocca Collega.
+6. Tocca "Collega un altro dispositivo" e manda il link. Aperto sull'altro, spiega cosa fare.
 
 I dati sono cifrati sul dispositivo (AES-GCM): nel database non si leggono. Il codice non va mai messo su GitHub. Se due dispositivi cambiano la stessa voce, vale la modifica piu recente.
 

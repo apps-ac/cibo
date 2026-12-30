@@ -403,7 +403,7 @@ const metaSave=()=>{try{localStorage.setItem(KEY+'-meta',JSON.stringify(META))}c
 mark=()=>{if(!C)return;const N=SY.flat(S),t=Date.now();let ch=false;const st=k=>{META[k]=Math.max(t,(META[k]||0)+1);ch=true};for(const k in N)if(N[k]!==PREV[k])st(k);for(const k in PREV)if(!(k in N))st(k);PREV=N;if(ch){rev++;metaSave();clearTimeout(syT);syT=setTimeout(sync,1000);syShow()}};
 // scritta in Oggi e scheda in Altro
 const syShow=()=>{const h=$('syH');h.hidden=!C;if(C)h.textContent=syMsg?'Non sincronizzato. '+syMsg:rev!==sent||!syLast?'In attesa di sincronizzare…':'Sincronizzato alle '+new Date(syLast).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})};
-const calm=()=>['home','diary','prog','altro'].includes(view)&&['dlg','sh','ask','scan'].every(i=>$(i).hidden)&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'')&&!document.querySelector('.sw.on');
+const calm=()=>['home','diary','prog','altro'].includes(view)&&['dlg','sh','ask','scan','lnk'].every(i=>$(i).hidden)&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'')&&!document.querySelector('.sw.on');
 const sync=async()=>{if(!C)return;if(syOn){syAgain=true;return}syOn=true;clearTimeout(syT);const me=C;
   try{const D=await SY.pull(me);if(C!==me)return;let ch=false,bad=0;const got=[];for(const k in D)if(k!==me.dev&&typeof D[k]==='string')try{got.push(await SY.open(me.code,D[k]))}catch{bad++}
     if(C!==me)return;const N={...PREV};for(const o of got)if(isObj(o?.r)&&isObj(o?.m))ch=SY.merge(N,META,o.r,o.m)||ch;
@@ -416,12 +416,31 @@ const listen=async()=>{const n=++esN;es?.close();es=null;if(!C||document.hidden|
 // uscendo dall'app: invio immediato. Ogni dispositivo scrive solo il suo documento, quindi non serve leggere prima
 const flush=async()=>{if(!C||rev===sent)return;clearTimeout(syT);const me=C,v=rev,now=JSON.stringify([META,PREV]);try{await SY.push(me,{v:1,m:META,r:PREV},true);if(C===me){sySent=now;sent=v;syLast=Date.now();syShow()}}catch{}};
 const syCard=()=>{$('syOff').hidden=!!C;$('syOn').hidden=!C;if(C)$('sySt').textContent=syMsg||(syLast?'Aggiornato alle '+new Date(syLast).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})+'.':'Mi collego…')};
-const syJoin=async()=>{const v=$('syU').value.trim(),[u,c]=v.split('#'),url=SY.host(u.trim()),E=t=>$('syE').textContent=t;if(!url)return E('Indirizzo non valido. Deve finire con firebasedatabase.app.');if(c!==undefined&&!/^[a-z0-9]{24}$/.test(c.trim()))return E('Codice di collegamento incompleto: copialo di nuovo.');
-  const N={url,code:c?c.trim():SY.code(),dev:SY.code(10)};$('syB').disabled=true;E('Provo il collegamento…');
-  try{const D=await SY.pull(N);if(c!==undefined&&!Object.keys(D).length){$('syB').disabled=false;return E('Nessun diario trovato con questo codice.')}if(c!==undefined)for(const k in D)await SY.open(N.code,D[k])}catch(e){$('syB').disabled=false;return E(e?.msg||'Codice sbagliato: i dati non si aprono.')}
-  $('syB').disabled=false;E('');$('syU').value='';C=N;META={};PREV=SY.flat(S);for(const k in PREV)META[k]=1;sySent='';try{localStorage.setItem(KEY+'-sync',JSON.stringify(C))}catch{}metaSave();syCard();sync();listen()};
-$('syB').onclick=syJoin;$('syN').onclick=sync;
-$('syC').onclick=async()=>{const t=C.url+'#'+C.code;try{await navigator.clipboard.writeText(t);toast('Codice copiato: incollalo sull’altro dispositivo')}catch{ask('Codice di collegamento','Copialo e incollalo sull’altro dispositivo.',t,()=>null)}};
+// il codice puo arrivare come link, come indirizzo#codice o dentro un messaggio intero
+const syRead=t=>{t=String(t||'');const m=t.match(/#collega\/([a-z0-9.-]+)\/([a-z0-9]{24})(?![a-z0-9])/i)||t.match(/([a-z0-9.-]+\.(?:firebasedatabase\.app|firebaseio\.com))\/?#([a-z0-9]{24})(?![a-z0-9])/i),url=m&&SY.host(m[1]);return url?{url,code:m[2]}:null};
+// collega (o ricollega) questo dispositivo; torna un messaggio di errore oppure null
+const syJoin=async(url,code)=>{const N={url,code:code||SY.code(),dev:SY.code(10)};if(C&&C.code===code)return null;
+  try{const D=await SY.pull(N);if(code&&!Object.keys(D).length)return'Diario non trovato: sull’altro dispositivo tocca di nuovo «Collega un altro dispositivo».';if(code)for(const k in D)await SY.open(N.code,D[k])}catch(e){return e?.msg||'Il codice non è quello giusto.'}
+  C=N;META={};PREV=SY.flat(S);for(const k in PREV)META[k]=1;sySent='';syMsg='';syLast=0;try{localStorage.setItem(KEY+'-sync',JSON.stringify(C))}catch{}metaSave();syCard();for(let i=0;syOn&&i<60;i++)await new Promise(r=>setTimeout(r,200));await sync();listen();return syMsg||null};
+const syDone=()=>{const g=new Set(S.log.map(x=>x.day)).size;off=0;go('home');dialog('✓','Dispositivi collegati',S.log.length?`Qui ora ci sono ${S.log.length} alimenti, registrati in ${g} ${g===1?'giorno':'giorni'}. Da adesso si aggiornano da soli.`:'Il diario è ancora vuoto. Da adesso si aggiornano da soli.','Apri il diario',()=>{})};
+const syCode=async t=>{const c=syRead(t);if(!c)return'Qui non c’è un codice valido. Copialo di nuovo dal link.';return syJoin(c.url,c.code)};
+const syPaste=async()=>{const E=x=>{$('syE').textContent=x;if(C&&x)toast(x)};E('');let t='';try{t=await navigator.clipboard.readText()}catch{}
+  if(syRead(t)){toast('Mi collego…');const e=await syCode(t);$('toast').hidden=true;if(e)E(e);else syDone();return}
+  ask('Incolla il codice','Tieni premuto nel campo e scegli Incolla.','',v=>{if(!syRead(v))return'Qui non c’è un codice valido. Copialo di nuovo dal link.';toast('Mi collego…');syCode(v).then(e=>{$('toast').hidden=true;if(e)E(e);else syDone()})})};
+$('syP').onclick=$('syP2').onclick=syPaste;$('syN').onclick=sync;
+$('syB').onclick=async()=>{const v=$('syU').value.trim(),c=syRead(v),url=c?.url||SY.host(v.split('#')[0].trim()),E=x=>$('syE').textContent=x;if(!url||v.includes('#')&&!c)return E(url?'Codice incompleto: copialo di nuovo.':'Indirizzo non valido. Deve finire con firebasedatabase.app.');
+  $('syB').disabled=true;E('Provo il collegamento…');const e=await syJoin(url,c?.code);$('syB').disabled=false;E(e||'');if(!e){$('syU').value='';if(c)syDone()}};
+const syLink=()=>location.origin+location.pathname.replace(/index\.html$/,'')+'#collega/'+new URL(C.url).host+'/'+C.code;
+$('syL').onclick=async()=>{const u=syLink();if(navigator.share){try{await navigator.share({title:'Diario del cibo',text:'Apri questo link sull’altro dispositivo per collegare il diario',url:u});return}catch(e){if(e?.name==='AbortError')return}}try{await navigator.clipboard.writeText(u);toast('Link copiato: mandalo all’altro dispositivo')}catch{ask('Link per l’altro dispositivo','Copialo e mandalo.',u,()=>null)}};
+// pagina che si apre dal link
+const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1,icona=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;let lkC=null;
+const lkOpen=()=>{const c=location.hash.startsWith('#collega/')?syRead(location.hash):null;if(!c){if(location.hash.startsWith('#collega')){toast('Link incompleto: fattelo mandare di nuovo');history.replaceState(null,'',location.pathname)}return}
+  if(C&&C.code===c.code){if(!icona)toast('Questo dispositivo è già collegato');return}
+  lkC=c;const s=ios&&!icona;if(s)document.querySelector('link[rel=manifest]')?.remove(); // cosi l'icona creata da qui conserva il link
+  $('lIos').hidden=!s;$('lQui').hidden=s;$('lE').textContent='';$('lnk').hidden=false};
+$('lC').onclick=async()=>{const t=lkC.url+'#'+lkC.code;try{await navigator.clipboard.writeText(t);$('lC').textContent='✓ Codice copiato'}catch{ask('Copia questo codice','Tieni premuto e scegli Copia.',t,()=>null)}};
+const lkGo=async()=>{$('lG').disabled=$('lS').disabled=true;$('lE').textContent='Mi collego…';const e=await syJoin(lkC.url,lkC.code);$('lG').disabled=$('lS').disabled=false;$('lE').textContent=e||'';if(!e){$('lnk').hidden=true;history.replaceState(null,'',location.pathname);syDone()}};
+$('lG').onclick=$('lS').onclick=lkGo;$('lX').onclick=()=>{$('lnk').hidden=true;history.replaceState(null,'',location.pathname)};addEventListener('hashchange',lkOpen);
 const RULES='{\n  "rules": {\n    ".read": false,\n    ".write": false,\n    "diario": {\n      "$id": {\n        ".read": "$id.length === 40",\n        "$dev": {\n          ".write": "$id.length === 40 && $dev.length === 10",\n          ".validate": "newData.isString() && newData.val().length < 5000000"\n        }\n      }\n    }\n  }\n}';
 $('syR').textContent=RULES;$('syRC').onclick=async()=>{try{await navigator.clipboard.writeText(RULES);toast('Regole copiate')}catch{toast('Copia non riuscita: selezionale a mano')}};
 $('syX').onclick=()=>dialog('!','Scollegare questo dispositivo?','Il diario resta qui. Le modifiche non passeranno più all’altro dispositivo.','Scollega',()=>{C=null;META={};PREV={};sySent='';syLast=0;syMsg='';try{localStorage.removeItem(KEY+'-sync');localStorage.removeItem(KEY+'-meta')}catch{}listen();syShow();syCard()});
@@ -432,7 +451,8 @@ let reg=null,asked=false;
 if('serviceWorker'in navigator){
   const had=!!navigator.serviceWorker.controller;
   const offer=w=>toast('Nuova versione pronta',()=>{asked=true;w.postMessage('attiva')},'Aggiorna');
-  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{reg=r;if(r.waiting&&had)offer(r.waiting);
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{reg=r;if(r.waiting&&had){asked=true;r.waiting.postMessage('attiva')} // appena aperta: aggiorna senza chiedere
+    
     r.addEventListener('updatefound',()=>{const w=r.installing;w?.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)offer(w)})})}).catch(()=>{});
   navigator.serviceWorker.ready.then(()=>$('aOff').textContent='Pronta per l’uso offline.');
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(asked)location.reload()});
@@ -442,5 +462,5 @@ navigator.storage?.persist?.().catch(()=>{});
 $('aVer').textContent=$('hVer').textContent='Versione '+VERSIONE;
 $('pK').addEventListener('click',e=>{const d=e.target.closest('[data-t]');if(d)$('pTip').textContent=d.dataset.t});
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(view==='prog')R.prog()},200)});
-draw();syShow();sync();listen();
+draw();syShow();sync();listen();lkOpen();
 }
