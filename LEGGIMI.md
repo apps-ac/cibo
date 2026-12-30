@@ -1,4 +1,4 @@
-# Diario del cibo, versione 1.5.0
+# Diario del cibo, versione 1.6.0
 
 App personale: diario dei pasti, calorie e macronutrienti. Pagina statica, funziona offline.
 
@@ -10,19 +10,30 @@ App personale: diario dei pasti, calorie e macronutrienti. Pagina statica, funzi
 5. Condividi > Aggiungi alla schermata Home. Usa sempre l'app da quell'icona: Safari e icona hanno diari separati.
 
 ## Dati
-- Il diario resta solo sul dispositivo, non finisce su GitHub.
+- Il diario resta solo sul dispositivo, non finisce su GitHub. Se attivi la sincronizzazione, una copia cifrata va nel tuo database Firebase.
 - Altro > Esporta crea una copia. Falla ogni tanto.
 - Importa: "Unisci" aggiunge quello che manca, "Sostituisci tutto" rimpiazza.
 
+## iPhone e iPad insieme (facoltativo)
+1. console.firebase.google.com: crea un progetto nuovo, solo per il diario.
+2. Realtime Database > Crea database, in Europa.
+3. Scheda Regole: incolla quelle che trovi nell'app (Altro > iPhone e iPad insieme > Come si prepara il database) e pubblica.
+4. Scheda Dati: copia l'indirizzo che finisce con firebasedatabase.app.
+5. Sul primo dispositivo incollalo nell'app e tocca Collega. Poi "Copia codice".
+6. Sul secondo dispositivo incolla il codice e tocca Collega.
+
+I dati sono cifrati sul dispositivo (AES-GCM): nel database non si leggono. Il codice non va mai messo su GitHub. Se due dispositivi cambiano la stessa voce, vale la modifica piu recente.
+
 ## File
 - `index.html` struttura e stile; `app.js` funzioni; `off.js` Open Food Facts e codici a barre
-- `alimenti.js` 1246 alimenti base; `nomi.js` parole comuni della ricerca; `rullo.js` rullo per scegliere i numeri; `piano.js` calcoli dell'obiettivo di peso; `versione.js` numero di versione; `sw.js` uso offline
+- `alimenti.js` 1246 alimenti base; `nomi.js` parole comuni della ricerca; `sync.js` sincronizzazione cifrata; `rullo.js` rullo per scegliere i numeri; `piano.js` calcoli dell'obiettivo di peso; `versione.js` numero di versione; `sw.js` uso offline
 - `lib/` font Figtree (licenza OFL) e zxing-wasm 3.1.9 (licenza MIT)
 
 ## A ogni modifica
 Alzare il numero in `versione.js` (e qui sopra): senza, i dispositivi non si aggiornano. Non cambiare la chiave `diario-cibo-v1` in `app.js`: contiene il diario.
 
 ## Fonti
+- Riferimenti di zuccheri, saturi e sale: regolamento UE 1169/2011, allegato XIII; fibre: EFSA 2010
 - Obiettivo di peso: Mifflin-St Jeor 1990; livelli di attività EFSA; minimi 1200/1500 kcal dalle linee guida AHA/ACC/TOS 2013; ritmo CDC
 - Banca dati svizzera dei valori nutritivi V 7.1 (01.07.2026), USAV, valorinutritivi.ch
 - Open Food Facts, licenza ODbL, openfoodfacts.org

@@ -12,7 +12,7 @@ const OFF=(()=>{
     const name=String(p.product_name_it||p.product_name||'').trim();
     const b=(Array.isArray(p.brands)?p.brands[0]:String(p.brands||'').split(',')[0]||'').trim();
     return{code:String(p.code||''),n:name,b,q:String(p.quantity||''),u:/\d\s*(ml|cl|dl|l|litr\w*)\b/i.test(p.quantity||'')?'ml':'g',
-      k:n(m['energy-kcal_100g'])??(kj==null?null:Math.round(kj/4.184)),p:n(m.proteins_100g),c:n(m.carbohydrates_100g),f:n(m.fat_100g),w:n(p.serving_quantity)||null}};
+      k:n(m['energy-kcal_100g'])??(kj==null?null:Math.round(kj/4.184)),p:n(m.proteins_100g),c:n(m.carbohydrates_100g),f:n(m.fat_100g),fi:n(m.fiber_100g),zu:n(m.sugars_100g),sa:n(m['saturated-fat_100g']),sl:n(m.salt_100g),w:n(p.serving_quantity)||null}};
   // cifra di controllo EAN/UPC
   const valid=c=>/^(\d{8}|\d{12,13})$/.test(c)&&[...c].reverse().reduce((a,x,i)=>a+x*(i%2?3:1),0)%10===0;
   const product=async code=>{slot('p');const r=await get(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${FIELDS}`);
