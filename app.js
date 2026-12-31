@@ -16,6 +16,8 @@ const okProf=P=>isObj(P)&&['m','f'].includes(P.sex)&&['l','m'].includes(P.pace)&
 const clean=o=>{const A=x=>Array.isArray(x)?x:[],D=/^\d{4}-\d\d-\d\d$/;o=isObj(o)?o:{};return{v:1,
   log:A(o.log).filter(x=>isObj(x)&&typeof x.id==='string'&&D.test(x.day)&&[0,1,2,3].includes(x.m)&&x.g>0&&pos(x.g)&&okFood(x.s)),
   own:A(o.own).filter(f=>okFood(f)&&typeof f.id==='string'),meals:A(o.meals).filter(M=>isObj(M)&&typeof M.id==='string'&&typeof M.n==='string'&&[0,1,2,3].includes(M.m)&&A(M.it).length&&M.it.every(x=>isObj(x)&&pos(x.g)&&x.g>0&&okFood(x.s))),nick:isObj(o.nick)?Object.fromEntries(Object.entries(o.nick).filter(e=>typeof e[1]==='string'&&e[1])):{},kg:A(o.kg).filter(x=>isObj(x)&&D.test(x.d)&&pos(x.v)),
+  // bev: bevute senza calorie {id,day,h minuti,d bevanda,n,ml,a alcolica}; quelle con calorie stanno in log con w:1. drk: bevande dell'utente, valori per 100 ml
+  bev:A(o.bev).filter(x=>isObj(x)&&typeof x.id==='string'&&D.test(x.day)&&typeof x.n==='string'&&pos(x.ml)&&x.ml>0),drk:A(o.drk).filter(x=>isObj(x)&&typeof x.id==='string'&&typeof x.n==='string'&&x.n&&pos(x.q)&&x.q>0&&'ztvpcb'.includes(x.r||'-')&&/^#[0-9a-f]{6}$/.test(x.c)&&(x.k==null||pos(x.k))),
   days:isObj(o.days)?o.days:{},goal:isObj(o.goal)?Object.fromEntries(Object.entries(o.goal).filter(e=>pos(e[1]))):{},pw:isObj(o.pw)?Object.fromEntries(Object.entries(o.pw).filter(e=>pos(e[1])&&e[1]>0)):{},last:typeof o.last==='string'?o.last:null,prof:okProf(o.prof)?o.prof:null}};
 let raw=null;try{raw=localStorage.getItem(KEY)}catch{}
 let S;try{S=clean(JSON.parse(raw))}catch{S=clean({});if(raw)try{localStorage.setItem(KEY+'-rotto',raw)}catch{}}
@@ -52,10 +54,10 @@ const toast=(m,fn,label='Annulla')=>{$('tMsg').textContent=m;undoFn=fn||null;$('
 const track2=(v,ref)=>`<div class="tr"><i style="width:${Math.min(100,v/ref*100)}%;background:var(--act)"></i></div>`;
 
 /* Schermate */
-const TIT={prog:'Progresso',goal:'Obiettivi',altro:'Altro',own:'Alimento',rec:'Ricetta',plan:'Obiettivo di peso',multi:'Quantità'};
+const TIT={prog:'Progresso',goal:'Obiettivi',altro:'Altro',own:'Alimento',rec:'Ricetta',plan:'Obiettivo di peso',multi:'Quantità',wgoal:'Obiettivo acqua',drk:'Bevanda'};
 const head=()=>{
   const dayv=view==='home'||view==='diary';
-  $('title').textContent=dayv?dname(off):view==='add'?(forRec?'Ingrediente':edit?'Modifica voce':'Registra, '+dname(off).toLowerCase()):TIT[view];
+  $('title').textContent=dayv?dname(off):view==='add'?(forRec?'Ingrediente':edit?'Modifica voce':'Registra, '+dname(off).toLowerCase()):view==='water'?'Acqua, '+dname(off).toLowerCase():TIT[view];
   $('back').setAttribute('aria-label',view==='home'?'Giorno prima':'Indietro');
   $('fwd').style.visibility=dayv?'visible':'hidden';$('fwd').disabled=off>=0;
   $('back').style.visibility=view==='prog'||view==='altro'?'hidden':'visible';$('week').hidden=!dayv;$('week').closest('.wk').hidden=!dayv;
@@ -109,7 +111,7 @@ R.home=()=>{
   $('mealCards').innerHTML=MEALS.map((n,m)=>{const Q=L.filter(x=>x.m===m);
     return `<div class="card"><div class="sp"><button class="meal" data-see><b>${n}</b>${Q.length?`<span class="note nm">${esc(nm(Q[0]))}</span><span class="note">${Q.length>1?`e ${Q.length-1} ${Q.length>2?'altri':'altro'}, `:''}${r0(sum(Q)[0])} kcal</span>`:''}</button><button class="pill" data-add="${m}" aria-label="Registra ${n}">Registra</button></div>${Q.length?'':mealBtns(m)+copyBtn(m)}</div>`}).join('');
   $('done').textContent=D.done?'✓ Diario completo':'Segna diario completo';$('done').setAttribute('aria-pressed',!!D.done);
-  $('wTxt').textContent=`${+D.water||0} ${D.water===1?'bicchiere':'bicchieri'}`;$('wM').disabled=!D.water;
+  waterCard();
   $('hEx').value=D.ex||'';$('hSt').value=D.st||'';$('nt').value=D.nt||'';
   const w=S.kg.filter(x=>x.d<=day()).pop();
   planCard();$('wgt').innerHTML=w?`<b>${f1(w.v)} kg</b><br><span class="note">${new Date(w.d+'T12:00').toLocaleDateString('it-IT',{day:'numeric',month:'short'})}</span>`:'<span class="note">Non registrato</span>';
@@ -209,7 +211,7 @@ R.altro=()=>{
   $('aLast').textContent=S.last?'Ultima copia: '+new Date(S.last).toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric'}):'Nessuna copia ancora fatta.';
   
 };
-const draw=()=>{for(const[i,v]of[['vHome','home'],['vDiary','diary'],['vAdd','add'],['vOwn','own'],['vRec','rec'],['vGoal','goal'],['vPlan','plan'],['vMulti','multi'],['vProg','prog'],['vAltro','altro']])$(i).hidden=view!==v;head();R[view]?.();bar()};
+const draw=()=>{for(const[i,v]of[['vHome','home'],['vDiary','diary'],['vAdd','add'],['vOwn','own'],['vRec','rec'],['vGoal','goal'],['vPlan','plan'],['vMulti','multi'],['vProg','prog'],['vWater','water'],['vWgoal','wgoal'],['vDrk','drk'],['vAltro','altro']])$(i).hidden=view!==v;head();R[view]?.();bar()};
 const go=v=>{document.activeElement?.blur?.();if(!['add','own','rec','multi'].includes(v)){basket=[];forRec=false;rec=null;edit=sel=null}view=v;$('copyP').hidden=true;draw();scrollTo(0,0)};
 
 /* Piu alimenti insieme */
@@ -267,7 +269,7 @@ const save=()=>{const g=Math.round(grams()*100)/100,m=+$('meal').value,f=sel;if(
   const pz=$('un').value==='pz',z=pz?num($('g').value):null,l=$('un').value==='dml'?num($('g').value):null;if(pz&&food(f.id)){S.pw[f.id]=num($('pw').value)}
   if(forRec){rec.ing.push({f:f.id,g,...(l?{l}:{}),s:snap(f)});openRec();return}
   const o={m,f:f.id,g,s:snap(f)};if(l)o.l=l;if(z){o.z=z;if(f.ing)o.zn=z===1?'porzione':'porzioni'}
-  if(edit){const i=S.log.findIndex(y=>y.id===edit.id);if(i>=0)S.log[i]={id:edit.id,day:edit.day,...o};keep();go('diary');return}
+  if(edit){const i=S.log.findIndex(y=>y.id===edit.id);if(i>=0)S.log[i]={id:edit.id,day:edit.day,...(edit.w&&edit.f===o.f?{w:1,h:edit.h,...(edit.a?{a:1}:{})}:{}),...o};keep();go('diary');return}
   const x={id:uid(),day:day(),...o};S.log.push(x);if(!keep()){S.log.pop();return}
   $('q').value='';listMode();draw();bar();scrollTo(0,0);toast(`${f.n}: aggiunto a ${MEALS[m].toLowerCase()}`,()=>S.log=S.log.filter(y=>y.id!==x.id))};
 
@@ -335,22 +337,22 @@ const exportData=async()=>{const data=JSON.stringify({app:'diario-cibo',versione
   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);ok()};
 let imp=null;
 const merge=(A,B)=>{const u=(a,b,k)=>a.concat(b.filter(x=>!a.some(y=>y[k]===x[k]))),d={...B.days};for(const k in A.days)d[k]={...d[k],...A.days[k]};
-  return{...A,log:u(A.log,B.log,'id'),own:u(A.own,B.own,'id'),kg:u(A.kg,B.kg,'d').sort((a,b)=>a.d<b.d?-1:1),days:d,pw:{...B.pw,...A.pw},goal:{...B.goal,...A.goal},prof:A.prof||B.prof,meals:u(A.meals,B.meals,'id'),nick:{...B.nick,...A.nick}}};
+  return{...A,log:u(A.log,B.log,'id'),own:u(A.own,B.own,'id'),kg:u(A.kg,B.kg,'d').sort((a,b)=>a.d<b.d?-1:1),days:d,pw:{...B.pw,...A.pw},goal:{...B.goal,...A.goal},prof:A.prof||B.prof,meals:u(A.meals,B.meals,'id'),bev:u(A.bev,B.bev,'id'),drk:u(A.drk,B.drk,'id'),nick:{...B.nick,...A.nick}}};
 const applyImp=N=>{const old=S;S=N;index();if(!keep()){S=old;index();return}imp=null;$('impP').hidden=true;draw();toast('Importato',()=>{S=old;index()})};
 
 /* Eventi */
 const opts=MEALS.map((m,i)=>`<option value="${i}">${m}</option>`).join('');$('meal').innerHTML=opts;$('cpM').innerHTML='<option value="">Tutto il giorno</option>'+opts;
 const btn=(id,fn)=>$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(b)fn(b.dataset,b)});
 const leaveAdd=()=>{if(!$('pane').hidden&&!edit&&!forRec){listMode()}else if(forRec){basket=[];openRec()}else go(edit?'diary':from)};
-$('back').onclick=()=>{if(view==='home'){off--;draw()}else if(view==='add')leaveAdd();else if(view==='multi'){go('add');listMode();head()}else if(view==='own')$('oX').onclick();else if(view==='rec')$('rX').onclick();else go('home')};
+$('back').onclick=()=>{if(view==='home'){off--;draw()}else if(view==='add')leaveAdd();else if(view==='multi'){go('add');listMode();head()}else if(view==='own')$('oX').onclick();else if(view==='rec')$('rX').onclick();else if(view==='wgoal')$('gX').onclick();else if(view==='drk')go('water');else go('home')};
 $('fwd').onclick=()=>{off++;draw()};btn('week',d=>{off=+d.o;draw()});
 $('nOggi').onclick=()=>{off=0;go('home')};$('nProg').onclick=()=>go('prog');$('nAltro').onclick=()=>go('altro');$('plus').onclick=()=>add();$('toDiary').onclick=()=>go('diary');
 const goal=()=>{for(const[i,k]of[['tK','k'],['tC','c'],['tF','f'],['tP','p']])$(i).value=S.goal[k]||'';$('tErr').textContent='';go('goal')};
-btn('cPlan',planClick);btn('vHome',d=>{if(d.ml)addMeal(d.ml,+d.to);else if(d.add)add(+d.add);else if(d.cp)copyFrom(+d.from,+d.cp);else if('see'in d)go('diary');else if('goal'in d)goal()});$('aGoal').onclick=goal;$('tX').onclick=()=>go('home');
-$('vGoal').onsubmit=e=>{e.preventDefault();const G={};for(const[i,k]of[['tK','k'],['tC','c'],['tF','f'],['tP','p']]){const s=$(i).value.trim();if(!s)continue;const v=num(s);if(!(v>0)){$('tErr').textContent='Scrivi solo numeri maggiori di zero, o lascia vuoto.';return}G[k]=v}if(G.k<1200){$('tErr').textContent='Sotto 1200 kcal al giorno solo con un medico.';return}S.goal=G;keep();go('home');if(S.prof&&G.k<PIANO.floor(S.prof))toast(`Per te il minimo prudente è ${r0(PIANO.floor(S.prof))} kcal`)};
+btn('cPlan',planClick);btn('vHome',d=>{if(d.ml)addMeal(d.ml,+d.to);else if(d.add)add(+d.add);else if(d.cp)copyFrom(+d.from,+d.cp);else if('see'in d)go('diary');else if('goal'in d)goal();else if('wg'in d)waterGoal();else if('wr'in d)go('water')});$('aGoal').onclick=goal;$('tX').onclick=()=>go('home');
+$('vGoal').onsubmit=e=>{e.preventDefault();const G={};for(const[i,k]of[['tK','k'],['tC','c'],['tF','f'],['tP','p']]){const s=$(i).value.trim();if(!s)continue;const v=num(s);if(!(v>0)){$('tErr').textContent='Scrivi solo numeri maggiori di zero, o lascia vuoto.';return}G[k]=v}if(G.k<1200){$('tErr').textContent='Sotto 1200 kcal al giorno solo con un medico.';return}for(const k of['w','wa','wz','wo'])if(S.goal[k]!=null)G[k]=S.goal[k];S.goal=G;keep();go('home');if(S.prof&&G.k<PIANO.floor(S.prof))toast(`Per te il minimo prudente è ${r0(PIANO.floor(S.prof))} kcal`)};
 $('done').onclick=()=>{setInfo({done:!info().done});R.home();if(info().done&&off===0)endDay()};
 $('dX').onclick=()=>$('dlg').hidden=true;$('dlg').onclick=e=>{if(e.target===$('dlg'))$('dlg').hidden=true};document.addEventListener('keydown',e=>{if(e.key==='Escape')$('dlg').hidden=true});
-$('vPlan').oninput=$('vPlan').onchange=planLive;$('vPlan').onsubmit=e=>{e.preventDefault();savePlan()};$('wX').onclick=()=>go('home');$('aPlan').onclick=()=>openPlan();$('wDel').onclick=()=>{const P=S.prof;S.prof=null;keep();go('home');toast('Piano tolto',()=>S.prof=P)};$('wP').onclick=()=>{setInfo({water:(+info().water||0)+1});R.home()};$('wM').onclick=()=>{setInfo({water:Math.max(0,(+info().water||0)-1)});R.home()};
+$('vPlan').oninput=$('vPlan').onchange=planLive;$('vPlan').onsubmit=e=>{e.preventDefault();savePlan()};$('wX').onclick=()=>go('home');$('aPlan').onclick=()=>openPlan();$('wDel').onclick=()=>{const P=S.prof;S.prof=null;keep();go('home');toast('Piano tolto',()=>S.prof=P)};
 for(const[i,k]of[['hEx','ex'],['hSt','st']])$(i).oninput=()=>setInfo({[k]:parseInt($(i).value.replace(/\D/g,''))||0});$('nt').oninput=()=>setInfo({nt:$('nt').value});
 const kgCol=[...RULLO.one(30,250),RULLO.dec];
 $('kgS').onclick=()=>RULLO.open({titolo:'Peso, '+dname(off).toLowerCase(),unita:'kg',col:kgCol,valore:S.kg.filter(x=>x.d<=day()).pop()?.v||kgNow()?.v||70,fatto:v=>{const old=S.kg;S.kg=old.filter(x=>x.d!==day()).concat({d:day(),v}).sort((a,b)=>a.d<b.d?-1:1);keep();R.home();toast('Peso salvato: '+f1(v)+' kg',()=>S.kg=old)}});
@@ -396,6 +398,72 @@ A('wA',()=>({titolo:'Età',unita:'anni',col:C.one(14,99),base:40}));A('wH',()=>(
 A('wN',()=>({titolo:'Peso attuale',unita:'kg',col:kgCol,base:70}));A('wT',()=>({titolo:'Peso obiettivo',unita:'kg',col:kgCol,base:num($('wN').value)||70}));
 A('hEx',()=>({titolo:'Esercizi',unita:'min',col:C.one(0,300,5),base:30}));A('rP',()=>({titolo:'Porzioni',unita:'',col:[...C.one(0,20),C.half],base:2}))}
 
+/* Acqua. L'obiettivo sta in goal: w ml, wa e wz orario in minuti, wo=1 avvisi spenti */
+const GL=200; // ml dei bicchieri contati fino alla versione 1.6.2
+const drinks=()=>({...ACQUA.FISSE,...Object.fromEntries(S.drk.map(x=>[x.id,{...x,mio:1,sz:[...new Set([x.q,Math.round(x.q*.15)*10,x.q*2])]}]))});
+// kcal per 100 ml; null se l'utente non le ha indicate
+const kml=b=>{if(b.mio)return b.k??null;const f=BASE.find(f=>f.id===b.b);return f.k*(f.d||1)};
+const wList=o=>{const k=key(shift(o)),L=S.bev.filter(x=>x.day===k).map(x=>({id:'bev/'+x.id,n:x.n,ml:x.ml,h:x.h,a:x.a,d:x.d})),g=isObj(S.days[k])?+S.days[k].water||0:0;
+  for(const x of items(k)){const b=ACQUA.bevuta(x,food(x.f));if(b&&b.ml>0)L.push({id:'log/'+x.id,n:nm(x),ml:b.ml,h:x.w?x.h:null,a:b.a,d:x.d||x.f,m:x.m,k:val(x.s,x.g)[0]})}
+  L.sort((a,b)=>(b.h??-1)-(a.h??-1));if(g)L.push({id:'gl/'+k,n:g===1?'1 bicchiere':g+' bicchieri',ml:g*GL,d:'acqua',old:1});return L};
+const wTot=o=>Math.round(wList(o).reduce((a,x)=>a+(x.a?0:x.ml),0)),mins=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()},hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const wHead=(o,b)=>{const t=wTot(o),g=S.goal.w;return`<div class="sp"><span>${b?'Acqua':o?dname(o):'Oggi'}</span><button class="link" data-wg>${g?'Cambia obiettivo':'Imposta obiettivo'}</button></div><div class="sp"><span><span class="big">${r0(t)}</span> <span class="note">${g?'/ '+r0(g)+' ml':'ml'}</span></span>${g?`<span class="note">${t>=g?'Obiettivo raggiunto':'Mancano '+r0(g-t)+' ml'}</span>`:''}</div>${g?track(t,g,'var(--act)'):''}`};
+const waterCard=()=>{$('cWat').innerHTML=wHead(off,1)+'<button class="pill" data-wr style="width:100%;margin-top:12px">Registra bevuta</button>'};
+// recipiente in uso: resta su questo dispositivo, riparte pieno ogni giorno
+let W={d:'acqua',cap:500,lev:500,from:500,caps:{}},wAll=false;
+try{const o=JSON.parse(localStorage.getItem(KEY+'-bevi'));if(isObj(o)&&typeof o.d==='string'&&isObj(o.caps)&&o.cap>=20&&o.cap<=3000&&o.from>=0&&o.from<=o.cap&&o.lev>=0&&o.lev<=o.from)W=o}catch{}
+const wKeep=()=>{W.day=key(new Date());try{localStorage.setItem(KEY+'-bevi',JSON.stringify(W))}catch{}},wFill=c=>{W.cap=W.lev=W.from=c;W.caps[W.d]=c;wKeep()},wStep=()=>W.cap<=150?10:50;
+const wPick=d=>{W.d=d;const b=drinks()[d],c=W.caps[d];wFill(c>=20&&c<=3000?c:b.sz[0])};
+const wLev=()=>{const b=drinks()[W.d],u=W.from-W.lev,h=wStep(),k=kml(b);$('zBo').innerHTML=ACQUA.disegno({k:W.d,r:b.r,col:b.c,q:W.lev/W.cap,qf:W.from/W.cap});
+  $('zV').textContent=r0(u)+' ml';$('zL').textContent=u?b.n+(k==null?', kcal non indicate':`, ${r0(k*u/100)} kcal`):W.lev?`Ne restano ${r0(W.lev)} ml`:'Vuoto';$('zM').textContent='− '+h;$('zP').textContent='+ '+h;$('zM').disabled=$('zS').disabled=!u;$('zP').disabled=$('zA').disabled=!W.lev;$('zR').disabled=W.from===W.cap&&!u};
+const wSet=v=>{W.lev=Math.max(0,Math.min(W.from,v));wLev();wKeep()};
+R.water=()=>{const B=drinks(),K=Object.keys(B);if(!B[W.d])wPick('acqua');else if(W.day!==key(new Date()))wPick(W.d);
+  $('zTot').innerHTML=wHead(off);const top=K.slice(0,5);if(!top.includes(W.d))top[4]=W.d;
+  $('zDr').innerHTML=(wAll?K:top).map(k=>`<button data-d="${esc(k)}" aria-pressed="${k===W.d}"><i class="dt" style="background:${B[k].c}"></i>${esc(B[k].n)}</button>`).join('')+(wAll?'<button data-new="1" class="link">+ Nuova</button><button data-all="0" class="link">Chiudi</button>':'<button data-all="1" class="link">Altre…</button>')+(B[W.d].mio?`<button data-ed="${esc(W.d)}" class="link" style="grid-column:1/-1">Modifica ${esc(B[W.d].n)}</button>`:'');
+  $('zC').innerHTML=[...new Set([...B[W.d].sz,W.cap])].sort((a,b)=>a-b).map(c=>`<button class="${c===W.cap?'main':'pill'}" data-c="${c}" style="padding:0 4px">${r0(c)}</button>`).join('');wLev();
+  const L=wList(off),bc=d=>(B[d]||Object.values(B).find(b=>b.b===d))?.c||'#4d5f82';$('zH').textContent=off?'Bevute, '+dname(off).toLowerCase():'Bevute di oggi';
+  $('zLi').innerHTML=L.map(x=>rowSw(x.id,`<span><i class="dt" style="background:${bc(x.d)}"></i>${esc(x.n)}<small>${esc([x.h!=null?hm(x.h):'',x.m!=null?MEALS[x.m]:'',x.k?r0(x.k)+' kcal':'',x.a?'non conta':'',x.old?`da ${GL} ml l’uno`:''].filter(Boolean).join(', '))}</small></span><b>${r0(x.ml)} ml</b>`)).join('')+(L.length?'<p class="note" style="margin-top:8px">Trascina di lato per eliminare.</p>':'<p class="note">Ancora niente.</p>');
+  const G=S.goal.w,D=[];for(let o=-6;o<=0;o++)D.push([o,wTot(o)]);const mx=Math.max(1,G||0,...D.map(x=>x[1])),Q=D.filter(x=>x[1]>0);
+  $('zWk').innerHTML=D.map(([o,v])=>`<div><b>${v?(v/1000).toLocaleString('it-IT',{maximumFractionDigits:1,minimumFractionDigits:1}):''}</b><i class="${G&&v<G?'no':''}" style="height:${v/mx*118}px"></i><span>${o?'DLMMGVS'[shift(o).getDay()]:'Oggi'}</span></div>`).join('')+(G?`<u style="bottom:${20+G/mx*118}px"></u>`:'');
+  $('zW').textContent=Q.length?`Media: ${r0(Q.reduce((a,x)=>a+x[1],0)/Q.length)} ml su ${Q.length} ${Q.length===1?'giorno registrato':'giorni registrati'}.`:'Niente di registrato.';$('zN').textContent='Litri al giorno.'+(G?' Blu scuro: obiettivo raggiunto. Tratteggio: obiettivo.':'')};
+const wSave=()=>{const u=Math.round(W.from-W.lev),b=drinks()[W.d];if(!(u>0))return;const k=kml(b),id=uid(),old={...W,caps:{...W.caps}},h=off?null:mins(),a=b.a?{a:1}:{};let T='bev',x,dove='';
+  // con calorie: nel pasto dell'ora, una volta sola. Senza: solo qui
+  if(k!=null&&k>=5){const H=new Date().getHours(),m=off?3:H<11?0:H<15?1:H>=19?2:3,f=b.mio?null:BASE.find(f=>f.id===b.b);T='log';dove=`, in ${MEALS[m]}`;
+    x={id,day:day(),m,...(f?{f:f.id,g:Math.round(u*(f.d||1)*100)/100,l:u,s:snap(f)}:{f:b.id,g:u,s:{n:b.n,k:b.k,p:b.p||0,c:b.cb||0,f:b.f||0,u:'ml',...(b.x||{})}}),d:W.d,h,w:1,...a}}
+  else x={id,day:day(),h,d:W.d,n:b.n,ml:u,...a};
+  S[T].push(x);if(!keep()){S[T].pop();return}W.from=W.lev;if(!W.lev)W.lev=W.from=W.cap;wKeep();draw();toast(`${b.n}: ${r0(u)} ml${dove}`,()=>{S[T]=S[T].filter(y=>y.id!==id);if(W.d===old.d&&W.cap===old.cap){W={...old,lev:old.from};wKeep()}})};
+$('zS').onclick=wSave;$('zM').onclick=()=>wSet(W.lev+wStep());$('zP').onclick=()=>wSet(W.lev-wStep());$('zA').onclick=()=>wSet(0);$('zR').onclick=()=>{wFill(W.cap);wLev()};
+{let dn=null;const mv=e=>{const r=$('zBo').getBoundingClientRect(),h=wStep()/2;wSet(Math.round(ACQUA.quota(drinks()[W.d].r,(e.clientY-r.top)/r.height*262)*W.cap/h)*h)};
+$('zBo').onpointerdown=e=>{dn=e.pointerId;try{$('zBo').setPointerCapture(dn)}catch{}mv(e)};$('zBo').onpointermove=e=>{if(dn===e.pointerId)mv(e)};$('zBo').onpointerup=$('zBo').onpointercancel=()=>dn=null}
+btn('zDr',d=>{if(d.new)return openDrk();if(d.ed)return openDrk(d.ed);if(d.all)wAll=d.all==='1';else wPick(d.d);R.water()});btn('zC',d=>{wFill(+d.c);R.water()});
+$('zF').onsubmit=e=>{e.preventDefault();const v=Math.round(num($('zO').value));if(!(v>=20&&v<=3000)){$('zE').textContent='Da 20 a 3000 ml.';return}$('zE').textContent='';$('zO').value='';$('zO').blur();wFill(v);R.water()};
+btn('zTot',d=>{if('wg'in d)waterGoal()});
+swipe($('zLi'),r=>gone(r,()=>{const[t,id]=r.dataset.id.split('/');if(t==='log')return delLog(id);if(t==='gl'){const n=S.days[id].water;S.days[id]={...S.days[id],water:0};keep();toast('Eliminati: '+n+' bicchieri',()=>S.days[id]={...S.days[id],water:n});return}const i=S.bev.findIndex(x=>x.id===id),x=S.bev[i];if(!x)return;S.bev.splice(i,1);keep();toast(`Eliminato: ${x.n}, ${r0(x.ml)} ml`,()=>S.bev.splice(i,0,x))}));
+// obiettivo e avvisi
+let wFrom='home';const hours=(a,b)=>{let h='';for(;a<=b;a++)h+=`<option value="${a*60}">${a}:00</option>`;return h};$('gF').innerHTML=hours(5,12);$('gT').innerHTML=hours(16,24);
+const waterGoal=()=>{const G=S.goal;wFrom=view==='wgoal'?wFrom:view;$('gW').value=G.w||(S.prof?S.prof.sex==='m'?2000:1600:'');$('gA').checked=!G.wo;$('gF').value=G.wa||480;$('gT').value=G.wz||1260;$('gE').textContent='';$('gD').hidden=!G.w;go('wgoal')};
+$('aWat').onclick=waterGoal;$('gX').onclick=()=>go(wFrom);btn('gQ',d=>$('gW').value=d.v);
+$('vWgoal').onsubmit=e=>{e.preventDefault();const v=Math.round(num($('gW').value));if(!(v>=500&&v<=4000)){$('gE').textContent='Scrivi da 500 a 4000 ml.';return}const{wo,...G}=S.goal;S.goal={...G,w:v,wa:+$('gF').value,wz:+$('gT').value,...($('gA').checked?{}:{wo:1})};keep();go(wFrom);toast(`Obiettivo acqua: ${r0(v)} ml`)};
+$('gD').onclick=()=>{const old=S.goal,{w,wa,wz,wo,...G}=old;S.goal=G;keep();go(wFrom);toast('Obiettivo acqua tolto',()=>S.goal=old)};
+// bevande dell'utente
+let kId=null,kCol=ACQUA.COL[0],kX=null;const kCols=()=>$('kCo').innerHTML=ACQUA.COL.map(c=>`<button type="button" data-c="${c}" aria-pressed="${c===kCol}" aria-label="Colore ${c}" style="background:${c}"></button>`).join(''),r1=v=>Math.round(v*10)/10;
+const kSug=()=>{const q=norm($('kN').value.trim());$('kSu').innerHTML=q.length<2?'':BASE.filter(f=>ACQUA.BEV.has(f.id)&&norm(f.n).includes(q)&&f.n!==$('kN').value).sort((a,b)=>a.n.length-b.n.length).slice(0,4).map(f=>`<button type="button" data-f="${f.id}">${esc(f.n)}, ${r0(f.k*(f.d||1))} kcal</button>`).join('')};
+const openDrk=id=>{const o=S.drk.find(x=>x.id===id);kId=o?id:null;kCol=o?.c||ACQUA.COL[0];kX=o?.x?{k:o.k,x:o.x}:null;$('kH').textContent=o?'Modifica bevanda':'Nuova bevanda';for(const[i,v]of[['kN',o?.n||''],['kK',inp(o?.k)],['kQ',o?.q||''],['kPr',inp(o?.p)],['kC',inp(o?.cb)],['kF',inp(o?.f)]])$(i).value=v;$('kR').value=o?.r||'v';$('kA').checked=!!o?.a;$('kD').hidden=!o;$('kEr').textContent='';kCols();kSug();go('drk')};
+$('kN').oninput=kSug;btn('kCo',d=>{kCol=d.c;kCols()});$('kAn').onclick=()=>go('water');
+btn('kSu',d=>{const f=BASE.find(x=>x.id===d.f),q=f.d||1,[c,r]=ACQUA.veste(f.n);$('kN').value=f.n.slice(0,40);for(const[i,k]of[['kK','k'],['kPr','p'],['kC','c'],['kF','f']])$(i).value=inp(r1(f[k]*q));kX={k:r1(f.k*q),x:Object.fromEntries(EXT.filter(e=>f[e[1]]!=null).map(e=>[e[1],r1(f[e[1]]*q)]))};kCol=c;$('kR').value=r;$('kA').checked=ACQUA.ALC.has(f.id);kCols();kSug()});
+$('vDrk').onsubmit=e=>{e.preventDefault();const E=t=>$('kEr').textContent=t,n=$('kN').value.trim(),V={};if(!n)return E('Scrivi il nome.');
+  for(const[i,k]of[['kK','k'],['kPr','p'],['kC','cb'],['kF','f']]){const s=$(i).value.trim();if(!s)continue;const v=num(s);if(!(v>=0&&v<=(k==='k'?900:150)))return E('Calorie e macro: solo numeri, o lascia vuoto.');V[k]=v}
+  if(V.k==null&&(V.p||V.cb||V.f))return E('Aggiungi anche le calorie.');const s=$('kQ').value.trim(),q=s?Math.round(num(s)):200;if(!(q>=20&&q<=1500))return E('Quantità solita: da 20 a 1500 ml.');
+  if(Object.entries(drinks()).some(([k,b])=>k!==kId&&norm(b.n)===norm(n)))return E('C’è già una bevanda con questo nome.');
+  const o={id:kId||'d'+uid(),n,q,r:$('kR').value,c:kCol,...V,...($('kA').checked?{a:1}:{}),...(kX&&kX.k===V.k?{x:kX.x}:{})},i=S.drk.findIndex(x=>x.id===o.id);if(i<0)S.drk.push(o);else S.drk[i]=o;if(!keep())return;delete W.caps[o.id];wPick(o.id);go('water');toast('Salvata: '+n)};
+$('kD').onclick=()=>{const i=S.drk.findIndex(x=>x.id===kId),o=S.drk[i];S.drk.splice(i,1);keep();go('water');toast(`Eliminata: ${o.n}. Le bevute restano.`,()=>S.drk.splice(i,0,o))};
+// avviso all'apertura: solo se indietro di 300 ml o piu; chiuso, torna dopo 2 ore
+const wDue=()=>{const G=S.goal,a=G.wa||480,z=G.wz||1260,m=mins();if(!G.w||G.wo||m<a||m>=z)return null;const t=wTot(0),at=Math.round(G.w*(m-a)/(z-a)/50)*50;return at-t>=300?{t,at}:null};
+const wShut=()=>{$('wdl').hidden=true;try{localStorage.setItem(KEY+'-avviso',Date.now())}catch{}};
+const wWarn=async()=>{for(let i=0;i<25&&(i<3||syOn);i++)await new Promise(r=>setTimeout(r,100));if(document.hidden||asked||!calm()||view==='water')return;let l=0;try{l=+localStorage.getItem(KEY+'-avviso')||0}catch{}if(Date.now()-l<72e5&&Date.now()>=l)return;const V=wDue();if(!V)return;
+  $('wdG').innerHTML=ACQUA.bicchiere(V.t/S.goal.w,V.at/S.goal.w);$('wdP').textContent=`Hai bevuto ${r0(V.t)} ml. A quest’ora dovresti essere a circa ${r0(V.at)}, il segno tratteggiato.`;$('wdl').hidden=false;$('wdR').focus()};
+$('wdX').onclick=wShut;$('wdl').onclick=e=>{if(e.target===$('wdl'))wShut()};$('wdR').onclick=()=>{wShut();off=0;go('water')};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('wdl').hidden)wShut()});
+
 /* Sincronizzazione: C={url,code,dev} resta solo su questo dispositivo */
 let C=null,META={},PREV={},syT=null,syOn=false,syAgain=false,syMsg='',syLast=0,sySent='',later=false,rev=0,sent=0,es=null,esN=0;
 try{C=JSON.parse(localStorage.getItem(KEY+'-sync'));if(!C?.url||!C.code||!C.dev)C=null;if(C){META=JSON.parse(localStorage.getItem(KEY+'-meta'))||{};PREV=SY.flat(S)}}catch{C=null}
@@ -403,11 +471,11 @@ const metaSave=()=>{try{localStorage.setItem(KEY+'-meta',JSON.stringify(META))}c
 mark=()=>{if(!C)return;const N=SY.flat(S),t=Date.now();let ch=false;const st=k=>{META[k]=Math.max(t,(META[k]||0)+1);ch=true};for(const k in N)if(N[k]!==PREV[k])st(k);for(const k in PREV)if(!(k in N))st(k);PREV=N;if(ch){rev++;metaSave();clearTimeout(syT);syT=setTimeout(sync,1000);syShow()}};
 // scritta in Oggi e scheda in Altro
 const syShow=()=>{const h=$('syH');h.hidden=!C;if(C)h.textContent=syMsg?'Non sincronizzato. '+syMsg:rev!==sent||!syLast?'In attesa di sincronizzare…':'Sincronizzato alle '+new Date(syLast).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'})};
-const calm=()=>['home','diary','prog','altro'].includes(view)&&['dlg','sh','ask','scan','lnk'].every(i=>$(i).hidden)&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'')&&!document.querySelector('.sw.on');
+const calm=()=>['home','diary','prog','altro','water'].includes(view)&&['wdl','dlg','sh','ask','scan','lnk'].every(i=>$(i).hidden)&&!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName||'')&&!document.querySelector('.sw.on');
 const sync=async()=>{if(!C)return;if(syOn){syAgain=true;return}syOn=true;clearTimeout(syT);const me=C;
   try{const D=await SY.pull(me);if(C!==me)return;let ch=false,bad=0;const got=[];for(const k in D)if(k!==me.dev&&typeof D[k]==='string')try{got.push(await SY.open(me.code,D[k]))}catch{bad++}
     if(C!==me)return;const N={...PREV};for(const o of got)if(isObj(o?.r)&&isObj(o?.m))ch=SY.merge(N,META,o.r,o.m)||ch;
-    if(ch){S=clean({...SY.build(N),last:S.last});localStorage.setItem(KEY,JSON.stringify(S));PREV=SY.flat(S);index();if(calm())draw();else later=true}metaSave();
+    if(ch){S=clean({...SY.build(N),last:S.last});localStorage.setItem(KEY,JSON.stringify(S));PREV=SY.flat(S);index();if(!$('wdl').hidden&&!wDue())$('wdl').hidden=true;if(calm())draw();else later=true}metaSave();
     const v=rev,now=JSON.stringify([META,PREV]);if(now!==sySent||!D[me.dev]){await SY.push(me,{v:1,m:META,r:PREV});if(C!==me)return;sySent=now}
     sent=v;    syLast=Date.now();syMsg=bad?'Un dispositivo ha dati non leggibili.':''}
   catch(e){syMsg=e?.msg||'Non riuscita: riprovo dopo.'}finally{syOn=false;syShow();if(view==='altro')syCard();if(syAgain){syAgain=false;setTimeout(sync,300)}}};
@@ -444,7 +512,7 @@ $('lG').onclick=$('lS').onclick=lkGo;$('lX').onclick=()=>{$('lnk').hidden=true;h
 const RULES='{\n  "rules": {\n    ".read": false,\n    ".write": false,\n    "diario": {\n      "$id": {\n        ".read": "$id.length === 40",\n        "$dev": {\n          ".write": "$id.length === 40 && $dev.length === 10",\n          ".validate": "newData.isString() && newData.val().length < 5000000"\n        }\n      }\n    }\n  }\n}';
 $('syR').textContent=RULES;$('syRC').onclick=async()=>{try{await navigator.clipboard.writeText(RULES);toast('Regole copiate')}catch{toast('Copia non riuscita: selezionale a mano')}};
 $('syX').onclick=()=>dialog('!','Scollegare questo dispositivo?','Il diario resta qui. Le modifiche non passeranno più all’altro dispositivo.','Scollega',()=>{C=null;META={};PREV={};sySent='';syLast=0;syMsg='';try{localStorage.removeItem(KEY+'-sync');localStorage.removeItem(KEY+'-meta')}catch{}listen();syShow();syCard()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){flush();listen()}else{sync();listen()}});addEventListener('pagehide',()=>flush());addEventListener('online',()=>{sync();listen()});setInterval(()=>{if(document.hidden)return;if(C&&(!es||es.readyState===2))listen();sync()},45000);setInterval(()=>{if(later&&calm()){later=false;draw()}},1500);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){flush();listen()}else{sync();listen();wWarn()}});addEventListener('pagehide',()=>flush());addEventListener('online',()=>{sync();listen()});setInterval(()=>{if(document.hidden)return;if(C&&(!es||es.readyState===2))listen();sync()},45000);setInterval(()=>{if(later&&calm()){later=false;draw()}},1500);
 
 /* Offline e aggiornamenti */
 let reg=null,asked=false;
@@ -462,5 +530,5 @@ navigator.storage?.persist?.().catch(()=>{});
 $('aVer').textContent=$('hVer').textContent='Versione '+VERSIONE;
 $('pK').addEventListener('click',e=>{const d=e.target.closest('[data-t]');if(d)$('pTip').textContent=d.dataset.t});
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(view==='prog')R.prog()},200)});
-draw();syShow();sync();listen();lkOpen();
+draw();syShow();sync();listen();lkOpen();wWarn();
 }

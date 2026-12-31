@@ -21,11 +21,11 @@ const SY=(()=>{
   // ascolto in diretta: avvisa quando un altro dispositivo scrive
   const live=async(C,on)=>{const e=new EventSource(`${C.url}/diario/${await room(C.code)}.json`);e.addEventListener('put',m=>{let d;try{d=JSON.parse(m.data)}catch{return}const k=String(d?.path||'/').split('/')[1];if(k&&k!==C.dev)on()});for(const x of['cancel','auth_revoked'])e.addEventListener(x,()=>e.close());return e};
   // stato <-> voci singole: { "log/id": testo JSON, ... }
-  const flat=S=>{const r={},p=(k,v)=>{r[k]=JSON.stringify(v)};for(const x of S.log)p('log/'+x.id,x);for(const x of S.own)p('own/'+x.id,x);for(const x of S.kg)p('kg/'+x.d,x);for(const x of S.meals)p('meals/'+x.id,x);
+  const flat=S=>{const r={},p=(k,v)=>{r[k]=JSON.stringify(v)};for(const x of S.log)p('log/'+x.id,x);for(const x of S.own)p('own/'+x.id,x);for(const x of S.kg)p('kg/'+x.d,x);for(const x of S.meals)p('meals/'+x.id,x);for(const x of S.bev)p('bev/'+x.id,x);for(const x of S.drk)p('drk/'+x.id,x);
     for(const d in S.days)for(const k in S.days[d])p('days/'+d+'/'+k,S.days[d][k]);for(const k in S.pw)p('pw/'+k,S.pw[k]);for(const k in S.nick)p('nick/'+k,S.nick[k]);if(Object.keys(S.goal).length)p('goal',S.goal);if(S.prof)p('prof',S.prof);return r};
-  const build=r=>{const S={log:[],own:[],kg:[],meals:[],days:{},pw:{},nick:{},goal:{},prof:null};for(const k in r){let v;try{v=JSON.parse(r[k])}catch{continue}const i=k.indexOf('/'),t=i<0?k:k.slice(0,i),n=k.slice(i+1);
+  const build=r=>{const S={log:[],own:[],kg:[],meals:[],bev:[],drk:[],days:{},pw:{},nick:{},goal:{},prof:null};for(const k in r){let v;try{v=JSON.parse(r[k])}catch{continue}const i=k.indexOf('/'),t=i<0?k:k.slice(0,i),n=k.slice(i+1);
       if(t==='days'){const d=n.slice(0,10),f=n.slice(11);if(f)(S.days[d]=S.days[d]||{})[f]=v}else if(t==='pw'||t==='nick')S[t][n]=v;else if(t==='goal'||t==='prof')S[t]=v;else if(Array.isArray(S[t]))S[t].push(v)}
-    S.log.sort((a,b)=>a.day<b.day?-1:a.day>b.day?1:a.id<b.id?-1:1);S.kg.sort((a,b)=>a.d<b.d?-1:1);S.own.sort((a,b)=>a.id<b.id?-1:1);S.meals.sort((a,b)=>a.id<b.id?-1:1);return S};
+    S.log.sort((a,b)=>a.day<b.day?-1:a.day>b.day?1:a.id<b.id?-1:1);S.kg.sort((a,b)=>a.d<b.d?-1:1);S.own.sort((a,b)=>a.id<b.id?-1:1);for(const t of['meals','bev','drk'])S[t].sort((a,b)=>a.id<b.id?-1:1);return S};
   // m: ora dell'ultima modifica di ogni voce; una voce con ora ma senza testo e stata eliminata
   const merge=(r,m,R,M)=>{let ch=false;for(const k in M){if(typeof M[k]!=='number')continue;const a=m[k]||0,b=M[k],x=r[k]??'',y=typeof R[k]==='string'?R[k]:'';if(b>a||b===a&&y>x){if(x!==y){if(y)r[k]=y;else delete r[k];ch=true}m[k]=b}}return ch};
   return{code,host,seal,open,pull,push,live,flat,build,merge}})();

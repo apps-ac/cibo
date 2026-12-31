@@ -1,1 +1,1 @@
-const VERSIONE='1.6.2';
+const VERSIONE='1.7.0';
