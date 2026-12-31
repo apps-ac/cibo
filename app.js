@@ -255,7 +255,7 @@ const listMode=()=>{$('pane').hidden=true;$('srch').hidden=false;sel=null;remote
 /* Quantita */
 const grams=()=>{const q=num($('g').value),u=$('un').value;if(!(q>0))return NaN;if(u==='pz'){const w=num($('pw').value);return w>0?q*w:NaN}return u==='dml'?q*sel.d:q};
 let pq=1; // parte mangiata della voce che si sta modificando
-const live=()=>{const g=grams(),ok=g>0&&g<=10000;$('save').disabled=$('pPart').disabled=!ok;$('pPart').textContent=pq<1?partText(pq)+': cambia':'Ne ho mangiato una parte';$('live').textContent=ok?r0(val(sel,g*pq)[0])+' kcal':$('un').value==='pz'&&!(num($('pw').value)>0)?'Scrivi il peso di 1 pezzo':'Scrivi la quantità'};
+const live=()=>{const g=grams(),ok=g>0&&g<=10000;$('save').disabled=$('pPart').disabled=!ok;$('pPt').textContent=pq<1?(partName(pq)||'Una parte')+(ok?', '+($('un').value==='dml'?f1(num($('g').value)*pq)+' ml':f1(g*pq)+' '+unit(sel)):''):'Tutto';$('live').textContent=ok?r0(val(sel,g*pq)[0])+' kcal':$('un').value==='pz'&&!(num($('pw').value)>0)?'Scrivi il peso di 1 pezzo':'Scrivi la quantità'};
 // quantita proposte: le piu usate per quell'alimento e quella misura, poi quelle standard
 const usual=(f,u)=>{const n=new Map();for(const x of S.log.map(full))if(x.f===f.id&&(x.z?'pz':x.l?'dml':'g')===u){const v=x.z||x.l||x.g;n.set(v,(n.get(v)||0)+1)}
   const L=[...n].sort((a,b)=>b[1]-a[1]).slice(0,4).map(x=>x[0]);for(const d of u==='pz'?[1,2,3,4,5]:[100,50,150,200,10])if(L.length<5&&!L.includes(d))L.push(d);return L.sort((a,b)=>a-b)};
@@ -264,7 +264,7 @@ const units=()=>{gRul();const pz=$('un').value==='pz',ml=$('un').value==='dml',f
   $('pInfo').textContent=`${f.b?f.b+'. ':''}Per 100 ${ml?'ml':unit(f)}: ${v('k')} kcal, carboidrati ${v('c')}, grassi ${v('f')}, proteine ${v('p')}.${f.ap?' Valori in parte approssimati (tracce).':''}`;
   $('pwL').hidden=!pz;$('chips').innerHTML=usual(f,$('un').value).map(g=>`<button data-g="${g}">${f1(g)}</button>`).join('')};
 const pick=(f,x)=>{sel=f;edit=x||null;$('srch').hidden=true;$('pane').hidden=false;
-  const last=x?full(x):lastOf(f.id),w=pieceW(f);pq=x&&isPart(x)?x.q:1;$('pPart').hidden=!x;
+  const last=x?full(x):lastOf(f.id),w=pieceW(f);pq=x&&isPart(x)?x.q:1;$('pPr').hidden=forRec;
   $('pName').textContent=f.n;$('pOff').hidden=!f.o;$('pOff').textContent=f.o?'Nome completo: '+f.o:'';$('pNm').hidden=f.id?.[0]!=='b';bar();
   $('un').innerHTML=`<option value="g">${unit(f)==='ml'?'Millilitri':'Grammi'}</option>${f.d&&unit(f)==='g'?'<option value="dml">Millilitri</option>':''}<option value="pz">${f.ing?'Porzioni':'Pezzi'}</option>`;
   $('pwU').textContent=unit(f);$('pw').value=inp(last?.z?last.g/last.z:w);
@@ -277,7 +277,7 @@ const save=()=>{const g=Math.round(grams()*100)/100,m=+$('meal').value,f=sel;if(
   if(forRec){rec.ing.push({f:f.id,g,...(l?{l}:{}),s:snap(f)});openRec();return}
   const o={m,f:f.id,g,s:snap(f)};if(l)o.l=l;if(z){o.z=z;if(f.ing)o.zn=z===1?'porzione':'porzioni'}
   if(edit){const i=S.log.findIndex(y=>y.id===edit.id);if(i>=0)S.log[i]={id:edit.id,day:edit.day,...(edit.w&&edit.f===o.f?{w:1,h:edit.h,...(edit.a?{a:1}:{})}:{}),...part(o,pq)};keep();go('diary');return}
-  const x={id:uid(),day:day(),...o};S.log.push(x);if(!keep()){S.log.pop();return}
+  const x={id:uid(),day:day(),...part(o,pq)};S.log.push(x);if(!keep()){S.log.pop();return}
   $('q').value='';listMode();draw();bar();scrollTo(0,0);toast(`${f.n}: aggiunto a ${MEALS[m].toLowerCase()}`,()=>S.log=S.log.filter(y=>y.id!==x.id))};
 
 /* Parte mangiata. PA: {L voci intere, t titolo, fn(q)} */
@@ -290,7 +290,7 @@ const inp2=n=>String(Math.round(n*10)/10).replace('.',',');
 const openPart=(L,t,q,fn)=>{PA={L,t,fn};yq=q;yBad=false;$('yE').textContent='';$('yT').textContent=t;if($('undo').textContent==='Annulla')$('toast').hidden=true;$('psh').hidden=false;yLive();$('yO').focus()},shutPart=()=>{$('psh').hidden=true;PA=null;document.activeElement?.blur?.()};
 const partMeal=m=>{const L=items(day()).filter(x=>x.m===m);if(!L.length)return;const q=L[0].q||1,same=L.every(x=>Math.abs((x.q||1)-q)<.001);
   openPart(L.map(full),MEALS[m]+', tutto il pasto',same?q:1,v=>{const I=new Map(L.map(x=>[x.id,x]));S.log=S.log.map(x=>I.has(x.id)?part(x,v):x);keep();draw();toast(`${MEALS[m]}: ${v<.9995?partText(v).toLowerCase():'mangiato tutto'}`,()=>S.log=S.log.map(x=>I.get(x.id)||x))})};
-const partOne=()=>{const g=r2(grams());if(!(g>0))return;const l=$('un').value==='dml'?num($('g').value):null;openPart([{g,s:sel,...(l?{l}:{})}],sel.n,pq,v=>{pq=v;save()})};
+const partOne=()=>{const g=r2(grams());if(!(g>0))return;const l=$('un').value==='dml'?num($('g').value):null;openPart([{g,s:sel,...(l?{l}:{})}],sel.n,pq,v=>{pq=v;if(edit)save();else live()})};
 
 /* Alimento proprio o da Open Food Facts */
 const openOwn=(f,o={})=>{ownEdit=o.edit||null;ownTo=o.to||'add';const F=f||{};

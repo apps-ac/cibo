@@ -1,4 +1,4 @@
-# Diario del cibo, versione 1.8.0
+# Diario del cibo, versione 1.9.0
 
 App personale: diario dei pasti, calorie e macronutrienti. Pagina statica, funziona offline.
 
@@ -31,7 +31,7 @@ I dati sono cifrati sul dispositivo (AES-GCM): nel database non si leggono. Il c
 - Avviso solo quando si apre l'app: indietro di almeno 300 ml, negli orari scelti; chiuso, torna dopo 2 ore.
 
 ## Parte mangiata
-- Si imposta toccando un alimento nel diario, o per tutto il pasto. Nella voce: `q` frazione, `g0` `l0` `z0` quantità registrata; `g` `l` `z` sono sempre quelle mangiate.
+- Si imposta mentre si inserisce un alimento, toccandolo nel diario, o per tutto il pasto. Non negli ingredienti delle ricette. Nella voce: `q` frazione, `g0` `l0` `z0` quantità registrata; `g` `l` `z` sono sempre quelle mangiate.
 - Copie, pasti salvati e quantità proposte usano la quantità intera.
 
 ## File
