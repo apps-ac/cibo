@@ -1,4 +1,4 @@
-# Diario del cibo, versione 1.7.0
+# Diario del cibo, versione 1.8.0
 
 App personale: diario dei pasti, calorie e macronutrienti. Pagina statica, funziona offline.
 
@@ -29,6 +29,10 @@ I dati sono cifrati sul dispositivo (AES-GCM): nel database non si leggono. Il c
 - Le bevande registrate nei pasti contano da sole. Gli alcolici non contano per l'obiettivo.
 - I bicchieri segnati fino alla 1.6.2 valgono 200 ml l'uno.
 - Avviso solo quando si apre l'app: indietro di almeno 300 ml, negli orari scelti; chiuso, torna dopo 2 ore.
+
+## Parte mangiata
+- Si imposta toccando un alimento nel diario, o per tutto il pasto. Nella voce: `q` frazione, `g0` `l0` `z0` quantità registrata; `g` `l` `z` sono sempre quelle mangiate.
+- Copie, pasti salvati e quantità proposte usano la quantità intera.
 
 ## File
 - `index.html` struttura e stile; `app.js` funzioni; `off.js` Open Food Facts e codici a barre
