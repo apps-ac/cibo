@@ -1,4 +1,4 @@
-# Diario del cibo, versione 1.9.0
+# Diario del cibo, versione 1.9.1
 
 App personale: diario dei pasti, calorie e macronutrienti. Pagina statica, funziona offline.
 
@@ -48,3 +48,6 @@ Alzare il numero in `versione.js` (e qui sopra): senza, i dispositivi non si agg
 - Obiettivo di peso: Mifflin-St Jeor 1990; livelli di attività EFSA; minimi 1200/1500 kcal dalle linee guida AHA/ACC/TOS 2013; ritmo CDC
 - Banca dati svizzera dei valori nutritivi V 7.1 (01.07.2026), USAV, valorinutritivi.ch
 - Open Food Facts, licenza ODbL, openfoodfacts.org
+
+## Siti permessi
+`index.html` ha una Content-Security-Policy: gira solo codice del repo e si contattano solo Firebase e Open Food Facts. Un sito nuovo va aggiunto in `connect-src`.
